@@ -1,0 +1,45 @@
+name: incident-triage
+
+# Triggered by Azure Monitor via a repository_dispatch webhook.
+# Uses Copilot CLI to draft a triage card and open an issue.
+
+on:
+  repository_dispatch:
+    types: [azure-monitor-alert]
+
+permissions:
+  contents: read
+  issues: write
+  models: read
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Copilot CLI
+        run: gh extension install github/gh-copilot
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Write alert payload
+        run: echo '${{ toJson(github.event.client_payload) }}' > alert.json
+
+      - name: Draft triage card
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh copilot suggest \
+            --target shell \
+            --prompt "Summarize this Azure Monitor alert as a 3-line triage card. Suggest one of: observe / rollback / scale-out / page human. Include a rollback command but DO NOT EXECUTE it." \
+            --input-file alert.json > triage.md
+
+      - name: Open incident issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh issue create \
+            --title "Incident: ${{ github.event.client_payload.alertRule }}" \
+            --label incident,sev-${{ github.event.client_payload.severity }} \
+            --body-file triage.md

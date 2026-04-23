@@ -1,0 +1,41 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata: { name: aam, namespace: aam }
+spec:
+  replicas: 6
+  selector: { matchLabels: { app: aam } }
+  strategy:
+    canary:
+      steps:
+        - setWeight: 10
+        - pause: { duration: 2m }
+        - setWeight: 30
+        - analysis:
+            templates:
+              - templateName: burn-rate-check
+        - setWeight: 60
+        - pause: { duration: 2m }
+        - setWeight: 100
+  template:
+    metadata: { labels: { app: aam } }
+    spec:
+      serviceAccountName: aam
+      containers:
+        - name: app
+          image: REPLACE_ME_ACR.azurecr.io/agent-asset-manager:TAG
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata: { name: burn-rate-check, namespace: aam }
+spec:
+  metrics:
+    - name: fast-burn
+      interval: 1m
+      successCondition: result < 2.0
+      failureLimit: 1
+      provider:
+        prometheus:
+          address: http://prometheus.monitoring:9090
+          query: |
+            (1 - sum(rate(http_server_requests_seconds_count{status!~"5..",app="aam"}[5m]))
+                / sum(rate(http_server_requests_seconds_count{app="aam"}[5m]))) / 0.001

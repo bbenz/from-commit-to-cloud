@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Agent Asset Manager — From Commit to Cloud</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<header class="hero">
+  <pre class="ascii">
+ ┌─────────────────────────────────────────────────────────────────┐
+ │  A G E N T   A S S E T   M A N A G E R                          │
+ │  ░▒▓█ From Commit to Cloud · Microsoft Build 2026 █▓▒░          │
+ └─────────────────────────────────────────────────────────────────┘</pre>
+  <p class="tag">Curated instructions, prompts, skills, hooks, workflows &amp; plugins — ready for the pipeline.</p>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>Generate a new agent</h2>
+    <form method="post" th:action="@{/generate}">
+      <label>Topic
+        <input name="topic" placeholder="kubernetes, java-security, responsible-ai…" required/>
+      </label>
+      <label>Describe the agent you want
+        <textarea name="userPrompt" rows="4" required
+                  placeholder="e.g. Build me a progressive-delivery agent for AKS that auto-tunes Helm values from Azure Monitor."></textarea>
+      </label>
+      <button type="submit">▶ Generate</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Top assets by quality</h2>
+    <table>
+      <thead><tr><th>Type</th><th>Name</th><th>Topic</th><th>Score</th></tr></thead>
+      <tbody>
+        <tr th:each="a : ${assets}">
+          <td><span class="badge" th:text="${a.assetType}">type</span></td>
+          <td th:text="${a.name}">name</td>
+          <td th:text="${a.topic}">topic</td>
+          <td th:text="${a.qualityScore}">0.90</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+
+<footer>
+  <span>Build 2026 · BRK-FC2C</span>
+  <span>GitHub Copilot · GitHub Actions · Microsoft Foundry · AKS · ACA</span>
+</footer>
+</body>
+</html>

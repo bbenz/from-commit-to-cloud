@@ -1,0 +1,44 @@
+name: cd-aca
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production-aca
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/login@v2
+        with:
+          client-id:       ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id:       ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Install azd
+        uses: Azure/setup-azd@v2
+
+      - name: azd provision + deploy
+        env:
+          AZURE_ENV_NAME:   ${{ vars.AZD_ENV_NAME }}
+          AZURE_LOCATION:   ${{ vars.AZURE_LOCATION }}
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          azd env refresh --no-prompt
+          azd deploy --no-prompt
+
+      - name: Traffic-split (50/50 canary)
+        run: |
+          az containerapp revision list -n aam -g ${{ vars.ACA_RG }} -o tsv \
+            --query "[?properties.active].name" | head -2 > revs.txt
+          NEW=$(head -1 revs.txt); OLD=$(tail -1 revs.txt)
+          az containerapp ingress traffic set \
+            -n aam -g ${{ vars.ACA_RG }} \
+            --revision-weight "$NEW=50" "$OLD=50"

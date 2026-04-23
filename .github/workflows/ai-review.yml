@@ -1,0 +1,61 @@
+name: ai-review
+
+# AI-accelerated threat-aware review using the Copilot CLI in Actions.
+# Docs: https://docs.github.com/en/copilot/how-tos/copilot-cli/automate-copilot-cli/automate-with-actions
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+  models: read       # required for GitHub Models access
+
+jobs:
+  threat-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Collect diff
+        id: diff
+        run: |
+          git diff "origin/${{ github.base_ref }}"...HEAD > pr.diff
+          echo "size=$(wc -c < pr.diff)" >> "$GITHUB_OUTPUT"
+
+      - name: Install Copilot CLI
+        run: gh extension install github/gh-copilot
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run Copilot CLI — threat-aware review
+        id: review
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PROMPT_PATH: .github/prompts/threat-aware-review.prompt.md
+        run: |
+          {
+            echo "## 🤖 AI threat-aware review (Copilot CLI)"
+            echo
+            gh copilot suggest \
+              --target shell \
+              --prompt-file "$PROMPT_PATH" \
+              --input-file pr.diff
+          } > review.md
+
+      - name: Post review as PR comment
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          path: review.md
+          header: ai-threat-review
+
+      - name: Gate on hard-block
+        run: |
+          if grep -q "🛑 block" review.md; then
+            echo "AI review flagged a policy violation — failing the check."
+            exit 1
+          fi

@@ -1,0 +1,13 @@
+name: agent-asset-manager
+metadata:
+  template: azd-init@1.11.0
+services:
+  app:
+    project: .
+    language: java
+    host: containerapp
+    docker:
+      path: Dockerfile
+infra:
+  provider: bicep
+  path: aca/infra

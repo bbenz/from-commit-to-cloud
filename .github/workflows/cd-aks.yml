@@ -1,0 +1,59 @@
+name: cd-aks
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write       # Workload Identity Federation
+  packages: write
+
+env:
+  IMAGE: ${{ vars.ACR_NAME }}.azurecr.io/agent-asset-manager
+
+jobs:
+  build-and-rollout:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/login@v2
+        with:
+          client-id:       ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id:       ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: ACR login
+        run: az acr login --name ${{ vars.ACR_NAME }}
+
+      - name: Build & push image
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          docker build -t "$IMAGE:$TAG" .
+          docker push "$IMAGE:$TAG"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Sign image (cosign keyless)
+        uses: sigstore/cosign-installer@v3
+      - run: cosign sign --yes "$IMAGE:$TAG"
+
+      - name: Attest SBOM
+        run: |
+          mvn -q -B cyclonedx:makeAggregateBom
+          cosign attest --predicate target/bom.json --type cyclonedx --yes "$IMAGE:$TAG"
+
+      - name: Get AKS credentials
+        run: az aks get-credentials -g ${{ vars.AKS_RG }} -n ${{ vars.AKS_NAME }}
+
+      - name: Progressive rollout (Argo Rollouts canary)
+        run: |
+          kubectl argo rollouts set image aam \
+            app="$IMAGE:$TAG" -n aam
+          kubectl argo rollouts status aam -n aam --timeout 10m
+
+      - name: Abort on burn-rate
+        if: failure()
+        run: kubectl argo rollouts abort aam -n aam

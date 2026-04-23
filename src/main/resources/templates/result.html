@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <title th:text="'Generated agent — ' + ${topic}">Generated agent</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<header class="hero">
+  <pre class="ascii">
+ ╔═════════════════════════════════════════════════════════════════╗
+ ║  G E N E R A T E D   A G E N T                                  ║
+ ╚═════════════════════════════════════════════════════════════════╝</pre>
+  <p class="tag">Topic: <strong th:text="${topic}">topic</strong></p>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>Assets used</h2>
+    <ul>
+      <li th:each="a : ${assetsUsed}">
+        <span class="badge" th:text="${a.assetType}">type</span>
+        <span th:text="${a.name}">name</span>
+      </li>
+    </ul>
+  </section>
+
+  <section class="panel">
+    <h2>Your prompt</h2>
+    <pre class="prompt" th:text="${userPrompt}">prompt</pre>
+  </section>
+
+  <section class="panel ai-output">
+    <h2>Agent</h2>
+    <div th:utext="${html}"></div>
+  </section>
+
+  <p><a href="/">← back</a></p>
+</main>
+</body>
+</html>

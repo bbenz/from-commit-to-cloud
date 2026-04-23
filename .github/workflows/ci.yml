@@ -1,0 +1,41 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-sbom:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Build + test
+        run: mvn -q -B -T 2C verify
+
+      - name: Generate SBOM (CycloneDX)
+        run: mvn -q -B cyclonedx:makeAggregateBom
+
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: target/bom.json
+
+      - name: Dependency vulnerability scan
+        uses: anchore/scan-action@v5
+        with:
+          path: "."
+          severity-cutoff: high
+          fail-build: true

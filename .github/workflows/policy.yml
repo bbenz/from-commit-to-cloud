@@ -1,0 +1,33 @@
+name: policy
+
+# Policy-as-code gate: OPA / conftest for local manifests + Azure Policy
+# compliance check against target subscription resources.
+
+on:
+  pull_request:
+    paths: ['k8s/**', 'helm/**', 'aca/**', '.github/workflows/**']
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  opa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: instrumenta/conftest-action@master
+        with:
+          files: k8s helm aca
+          policy: policy/
+
+  azure-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id:       ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id:       ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - run: az policy state list --filter "complianceState eq 'NonCompliant'" --query "[?contains(resourceId, 'agent-asset-manager')]" -o table
